@@ -35,6 +35,10 @@ function themeButton() {
   return `<button class="icon-button theme-toggle" type="button" data-action="theme-toggle" aria-label="${label}" title="${label}" aria-pressed="${dark}"><svg class="icon theme-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.4A8.8 8.8 0 0 1 10.6 3.2a8.8 8.8 0 1 0 10.2 10.2Z"/></svg><svg class="icon theme-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>`;
 }
 const navs = [['today', 'sun', '今日'], ['journal', 'pen', '生活手记'], ['library', 'layers', '知识花园'], ['drafts', 'pen', '草稿箱'], ['world', 'globe', '看见世界'], ['focus', 'book', '我的主修'], ['review', 'refresh', '回望与表达'], ['growth', 'chart', '成长足迹']];
+function siteLogoutButton() {
+  if (!document.querySelector('meta[name="rizhi-private"]')) return '';
+  return `<form class="site-logout" method="post" action="/logout"><button class="icon-button" type="submit" title="退出网站登录" aria-label="退出网站登录">${icon('lock')}</button></form>`;
+}
 let data = freshData(), key = null, salt = null, storedRaw = null, preview = true, page = 'today', filter = '全部', query = '', domainFilter = '全部', news = { items: [] }, saveQueue = Promise.resolve(), saveFailure = null, conflict = false;
 let cloudToken = '', cloudSha = null, cloudTarget = '', lastActivity = Date.now(), lastFocus;
 let draftTimer, currentDraftKey = '', editorDirty = false, pendingSaves = 0;
@@ -81,7 +85,7 @@ function render() {
     <div class="space-label">我的成长空间 <span class="small-leaf">✧</span></div><nav aria-label="主导航">${navs.map(([id, i, label]) => `<a href="#${id}" class="nav-item ${page === id ? 'active' : ''}" ${page === id ? 'aria-current="page"' : ''}>${icon(i)}<span>${label}</span>${id === 'drafts' && !preview && Object.keys(data.drafts||{}).length ? `<b class="nav-count">${Object.keys(data.drafts).length}</b>` : ''}${id === 'review' && s.due ? `<b class="nav-count">${s.due}</b>` : ''}</a>`).join('')}</nav>
     <div class="sidebar-note"><div class="seedling">${icon('leaf')}</div><p>让每天的一点点，<br>成为日后的不一样。</p><span>慢慢来，也是一种力量。</span></div>
     <div class="sidebar-bottom"><a class="nav-item ${page === 'settings' ? 'active' : ''}" href="#settings">${icon('settings')}<span>空间设置</span></a><button class="account" data-action="${preview ? 'auth' : 'lock'}"><span class="avatar">${esc(data.profile.name.slice(0, 1))}</span><span>${esc(preview ? '先逛逛这里' : data.profile.name)}<small>${preview ? '创建属于你的空间' : '点击锁定私人空间'}</small></span>${icon(preview ? 'arrow' : 'lock')}</button></div></aside>
-    <div class="workspace"><header class="topbar"><span class="breadcrumb">我的空间 <span>/</span> ${navs.find(n => n[0] === page)?.[2] || '空间设置'}</span><div class="top-actions"><span class="date-label">${date}</span>${themeButton()}<button class="icon-button" data-action="search" aria-label="搜索知识">${icon('search')}</button>${btn(icon('plus') + ' 随手记', 'capture', 'primary compact')}</div></header>
+    <div class="workspace"><header class="topbar"><span class="breadcrumb">我的空间 <span>/</span> ${navs.find(n => n[0] === page)?.[2] || '空间设置'}</span><div class="top-actions"><span class="date-label">${date}</span>${themeButton()}${siteLogoutButton()}<button class="icon-button" data-action="search" aria-label="搜索知识">${icon('search')}</button>${btn(icon('plus') + ' 随手记', 'capture', 'primary compact')}</div></header>
     ${preview ? `<div class="preview-bar"><span>${icon('spark')} 你正在预览示例空间，下面的记录仅作演示。</span><button data-action="auth">${localStorage.getItem(VAULT_KEY) ? '登录我的空间' : '开启我的第一天'} ${icon('arrow')}</button></div>` : `<div class="private-status">${icon('lock')}<span id="save-status">${saveFailure ? '保存失败，请导出备份' : '已加密保存于此设备'}</span><span>·</span><a href="#settings">备份与跨设备同步</a></div>`}
     <main id="main" tabindex="-1">${({ today: todayView, journal: journalView, library: libraryView, world: worldView, focus: focusView, review: reviewView, growth: growthView, settings: settingsView, drafts: draftsView }[page] || todayView)()}</main>
     <footer>日知 <span>·</span> 把日子过成自己的学问 <span class="footer-right">一日一知，一生有光。</span></footer></div>`;
@@ -558,6 +562,7 @@ document.addEventListener('input',event=>{
 document.addEventListener('change',event=>{if(event.target.closest('form')===editableForm()&&editableForm()){editorDirty=true;clearTimeout(draftTimer);draftTimer=setTimeout(flushDraft,700);}});
 document.addEventListener('input',event=>{if(event.target.id==='library-search'){query=event.target.value;const pos=event.target.selectionStart;render();$('#library-search').focus();$('#library-search').setSelectionRange(pos,pos);}});
 document.addEventListener('submit',async(event)=>{
+  if(event.target.matches('.site-logout'))return;
   event.preventDefault();const form=event.target,fd=new FormData(form),v=n=>String(fd.get(n)||'').trim(),error=$('.form-error',form),submit=event.submitter;
   if(submit)submit.disabled=true;if(error)error.textContent='';
   try {

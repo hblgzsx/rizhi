@@ -1,4 +1,4 @@
-name: Publish 日知
+name: Publish 日知 migration and public feeds
 on:
   push:
     branches: [main]
@@ -30,12 +30,14 @@ jobs:
         run: python scripts/fetch_news.py
       - name: Refresh public platform rankings
         run: python scripts/fetch_hotboards.py
-      - name: Prepare public files only
-        run: npm run build
+      - name: Prepare the migration page and public news feeds
+        env:
+          RIZHI_PRIVATE_URL: ${{ vars.RIZHI_PRIVATE_URL }}
+        run: node scripts/build-pages-migration.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: public_build
+          path: pages_migration
   deploy:
     needs: build
     runs-on: ubuntu-latest

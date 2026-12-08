@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'">
+  <title>日知已迁移</title>
+  <style>
+    :root{color-scheme:light dark}*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:24px;background:Canvas;color:CanvasText;font:16px/1.8 system-ui,"Microsoft YaHei",sans-serif}main{width:min(100%,480px);border:1px solid GrayText;border-radius:14px;padding:clamp(24px,7vw,42px)}h1{font-size:28px;margin:0 0 12px}p{margin:10px 0}button{font:inherit;padding:8px 16px;border-radius:7px;cursor:pointer}a{color:LinkText}
+  </style>
+  <script src="./migration.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>日知已迁移</h1>
+    <p><a href="__RIZHI_PRIVATE_URL__">前往私人登录页 →</a></p>
+    <p>如果你在这个浏览器里写过笔记，可以下载加密备份，然后到新地址选择「从加密备份恢复」，输入原来的空间密码。</p>
+    <button id="download" type="button" hidden>下载旧空间的加密备份</button>
+    <p id="migration-status" role="status"></p>
+  </main>
+</body>
+</html>

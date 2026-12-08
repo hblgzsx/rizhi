@@ -43,6 +43,7 @@ $publicSources = @(
   'data/news.json','data/hotboards.json','docs/PRODUCT.md','docs/VALIDATION.md','.github/workflows/pages.yml',
   'scripts/serve.mjs','scripts/build.mjs','scripts/build-theme.mjs','scripts/fetch_news.py','scripts/fetch_hotboards.py','scripts/publish.ps1','scripts/check-ui.mjs','scripts/check-drafts.mjs','scripts/check-hotboards.mjs','scripts/check-theme.mjs',
   'tests/core.test.mjs','tests/markdown.test.mjs','tests/drafts.test.mjs','tests/sources.test.mjs','tests/hotboards.test.mjs','tests/test_hotboards.py'
+  'private/worker.js','private/migration.html','private/migration.js','wrangler.jsonc','scripts/build-pages-migration.mjs','scripts/check-private-login.mjs','tests/private-access.test.mjs'
 )
 $previouslyStaged = & git diff --cached --name-only
 if ($LASTEXITCODE -ne 0) { throw 'Unable to inspect existing staged files.' }
@@ -74,8 +75,8 @@ if (-not $SkipWatch) {
   if ($LASTEXITCODE -ne 0 -or -not $runId) { throw 'Deployment was dispatched. Check the Actions page for its result.' }
   Invoke-Checked 'gh' @('run','watch',$runId.Trim(),'--repo',$repository,'--exit-status')
   $response = Invoke-WebRequest -Uri 'https://hblgzsx.github.io/rizhi/' -UseBasicParsing
-  if ($response.StatusCode -ne 200 -or $response.Content -notmatch 'app.js') { throw 'Deployment finished, but the website response needs inspection.' }
-  Write-Host 'Published and verified: https://hblgzsx.github.io/rizhi/'
+  if ($response.StatusCode -ne 200 -or $response.Content -notmatch 'migration.js') { throw 'Deployment finished, but the migration page response needs inspection.' }
+  Write-Host 'Published and verified migration page: https://hblgzsx.github.io/rizhi/'
 } else {
   Write-Host 'Deployment dispatched. Check https://github.com/hblgzsx/rizhi/actions before treating the site as published.'
 }

@@ -71,11 +71,15 @@ python -m unittest discover -s tests -p 'test_*.py'
 
 开发验证脚本 `scripts/check-ui.mjs` 覆盖实际浏览器写作、导出、恢复与移动布局，需要 Playwright 及 Chromium/Edge。可以用环境变量 `PLAYWRIGHT_MODULE` 和 `BROWSER_PATH` 指向本机安装。截图与测试下载仅放在已忽略的 `test-results/`。
 
-## 发布
+## 私人访问与发布
+
+私人站点通过 Cloudflare Worker 校验站点账号。Worker 在返回页面、脚本和数据前检查登录状态。个人记录的本地加密空间仍使用原空间密码。换址后可在旧地址下载本浏览器保存的加密备份，再在新地址导入。
+
+GitHub Pages 发布迁移页和自动更新的公开资讯 JSON。更新私人应用时，先运行 `npm run build`，再用有权限的 Wrangler 执行 `wrangler deploy --config wrangler.jsonc`。登录校验配置保存在 Worker Secrets 中。GitHub 仓库变量 `RIZHI_PRIVATE_URL` 指定迁移页的目标地址。
 
 项目仓库：`https://github.com/hblgzsx/rizhi`
 
-Pages 目标地址：`https://hblgzsx.github.io/rizhi/`
+迁移和旧备份下载地址：`https://hblgzsx.github.io/rizhi/`
 
 仓库 Settings → Pages → Source 选择 GitHub Actions。推送 main 或手动触发 `Publish 日知` 自动验证并发布。
 
