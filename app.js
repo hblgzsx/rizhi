@@ -2,7 +2,7 @@ import { DOMAINS, dayKey, addDays, uid, freshData, activeDates, stats, reviewEnt
 import { renderMarkdown } from './markdown.js';
 import { exportFilename, recordMarkdown, allMarkdown } from './exports.js?v=4-sources';
 import { SOCIAL_SOURCES, detectPlatform, extractSharedLink } from './sources.js';
-import { normalizeHotboards, hotboardState, renderHotboards } from './hotboards.js';
+import { normalizeHotboards, hotboardState, renderHotboards, mergeRankingSnapshots } from './hotboards.js?v=6-refresh';
 
 const VAULT_KEY = 'rizhi.v1.vault';
 const $ = (s, root = document) => root.querySelector(s);
@@ -45,6 +45,11 @@ let draftTimer, currentDraftKey = '', editorDirty = false, pendingSaves = 0;
 let writerState = null, pendingWriterRoute = '';
 let draftToResume = null;
 let hotSnapshot={version:1,boards:[]},hotFilter='all',hotExpanded=new Set(),hotLoading=false;
+const rankingCacheKey='rizhi.public-rankings';
+try {
+  const saved=JSON.parse(sessionStorage.getItem(rankingCacheKey));
+  if(saved?.version===1&&Array.isArray(saved.boards))hotSnapshot=saved;
+}catch{}
 
 const demo = freshData('探索者');
 demo.entries = [
@@ -128,10 +133,19 @@ function renderHotSection() {
 async function refreshHotboards(userInitiated=true) {
   if(hotLoading)return;hotLoading=true;renderHotSection();
   try {
-    const response=await fetch('./data/hotboards.json'+(userInitiated?'?t='+Date.now():''),{cache:'no-store',signal:AbortSignal.timeout(12000)});
+    const live=userInitiated&&document.querySelector('meta[name="rizhi-private"]');
+    const response=await fetch('./data/hotboards.json'+(userInitiated?'?t='+Date.now():''),{method:live?'POST':'GET',cache:'no-store',signal:AbortSignal.timeout(12000)});
+    if(response.status===401){if(userInitiated)toast('网站登录已过期，请重新登录后更新榜单。');return;}
+    if(response.status===429){if(userInitiated)toast('刚刚已请求更新，请稍等一分钟再试。');return;}
     if(!response.ok)throw new Error('榜单读取失败');
     const result=await response.json();if(result?.version!==1||!Array.isArray(result.boards))throw new Error('榜单数据格式无效');
-    hotSnapshot=result;if(userInitiated)toast('已读取最近发布的榜单，请留意各平台的数据时间。');
+    const {snapshot, changed, stale}=mergeRankingSnapshots(hotSnapshot,result);
+    hotSnapshot=snapshot;
+    try{sessionStorage.setItem(rankingCacheKey,JSON.stringify(snapshot));}catch{}
+    if(userInitiated){
+      if(changed.length)toast(`${changed.join('、')}榜单有变化${stale.length?'，部分平台沿用上次快照':''}。`);
+      else toast(stale.length?'暂无新排名，部分平台暂时沿用上次快照。':'已检查榜单，排名和标题暂无变化。');
+    }
   }catch{if(userInitiated)toast('暂时无法读取新榜单，保留当前快照。');}
   finally{hotLoading=false;renderHotSection();}
 }

@@ -1,3 +1,5 @@
+import {refreshRankingSources} from './hot-refresh.js';
+
 const encoder = new TextEncoder();
 const sessionName = '__Host-rizhi-session';
 const sessionSeconds = 8 * 60 * 60;
@@ -108,12 +110,26 @@ async function servePrivatePage(request, env) {
     if (url.pathname === '/login') return login(request, env, key);
     if (url.pathname === '/logout') return redirect(cookie('', 0));
   }
-  if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, {status: 405, headers});
+  const manualRefresh = request.method === 'POST' && url.pathname === '/data/hotboards.json';
+  if (!manualRefresh && !['GET', 'HEAD'].includes(request.method)) return new Response(null, {status: 405, headers});
   if (!await checkSession(request, key, env.RIZHI_OWNER_VERIFIER)) {
     return url.pathname === '/' || url.pathname === '/login' || request.headers.get('Sec-Fetch-Mode') === 'navigate'
       ? loginPage(401) : new Response(null, {status: 401, headers});
   }
   if (url.pathname === '/login') return new Response(null, {status: 303, headers: {...headers, Location: '/'}});
+  if (manualRefresh) {
+    const rate = await env.REFRESH_LIMIT?.limit({key: 'owner'});
+    if (!rate?.success) return new Response(null, {status: 429, headers: {...headers, 'Retry-After': '60'}});
+    const snapshot = await fetchRankingSnapshot(url, env);
+    if (!snapshot) return new Response(null, {status: 502, headers});
+    return Response.json(await refreshRankingSources(snapshot), {headers});
+  }
+  if (url.pathname === '/data/hotboards.json') {
+    const snapshot = await fetchRankingSnapshot(url, env);
+    if (!snapshot) return new Response(null, {status: 502, headers});
+    if (request.method === 'HEAD') return new Response(null, {headers: {...headers, 'Content-Type': 'application/json'}});
+    return Response.json(snapshot, {headers});
+  }
   let response;
   if (env.PUBLIC_FEEDS && ['/data/news.json', '/data/hotboards.json'].includes(url.pathname)) {
     try {
@@ -130,6 +146,21 @@ async function servePrivatePage(request, env) {
     return new HTMLRewriter().on('head', {element(head) {head.append('<meta name="rizhi-private" content="true">', {html: true});}}).transform(secured);
   }
   return secured;
+}
+
+async function fetchRankingSnapshot(url, env) {
+  const asset = env.ASSETS.fetch(new Request(new URL(url.pathname, url))).then(readSnapshot).catch(() => null);
+  const published = env.PUBLIC_FEEDS ? fetch(`${env.PUBLIC_FEEDS}${url.pathname}${url.search}`, {
+    signal: AbortSignal.timeout(3500), redirect: 'error', cache: 'no-store',
+  }).then(readSnapshot).catch(() => null) : null;
+  const [bundled, latest] = await Promise.all([asset, published]);
+  return latest && !(Date.parse(bundled?.generatedAt) > Date.parse(latest.generatedAt)) ? latest : bundled;
+}
+
+async function readSnapshot(response) {
+  if (!response.ok) return null;
+  const snapshot = await response.json();
+  return snapshot?.version === 1 && Array.isArray(snapshot.boards) ? snapshot : null;
 }
 
 export default {fetch: servePrivatePage};

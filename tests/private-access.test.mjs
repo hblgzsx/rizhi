@@ -54,3 +54,35 @@ test('cross-origin forms, oversized requests, and excess attempts are rejected',
   assert.equal(logout.status, 303);
   assert.match(logout.headers.get('set-cookie'), /Max-Age=0$/);
 });
+
+test('ranking refresh requires login and uses the current feed plus live sources', async t => {
+  assert.equal((await post('/data/hotboards.json')).status, 401);
+  const login = await post('/login', account);
+  const session = login.headers.get('set-cookie').split(';')[0];
+  const refresh = config => worker.fetch(new Request(origin + '/data/hotboards.json?t=123', {method: 'POST', headers: {Origin: origin, Cookie: session}}), config);
+  const cached = {version: 1, generatedAt: '2026-12-01T00:00:00Z', boards: []};
+  const published = {version: 1, generatedAt: '2026-12-08T00:00:00Z', boards: [
+    {id: 'weibo', items: [], updatedAt: null},
+    {id: 'xiaohongshu', items: [{title: '旧话题'}], updatedAt: '2026-12-07T00:00:00Z'},
+  ]};
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (input, options) => {
+    const url = new URL(input);
+    requests.push({url, cache: options.cache});
+    if (url.hostname === 'published.example') return Response.json(published);
+    if (url.hostname === 'weibo.com') return Response.json({data: {realtime: [{word: '新话题', num: 100}]}});
+    return new Response(null, {status: 503});
+  });
+  const config = {...env, PUBLIC_FEEDS: 'https://published.example', REFRESH_LIMIT: {limit: async () => ({success: true})}, ASSETS: {fetch: async () => Response.json(cached)}};
+  const snapshot = await refresh(config);
+  assert.equal(snapshot.status, 200);
+  assert.equal(snapshot.headers.get('cache-control'), 'private, no-store');
+  assert.equal(requests[0].url.search, '?t=123');
+  assert.equal(requests[0].cache, 'no-store');
+  const [weibo, rednote] = (await snapshot.json()).boards;
+  assert.equal(weibo.items[0].title, '新话题');
+  assert.equal(weibo.status, 'ready');
+  assert.equal(rednote.status, 'stale');
+  assert.equal(rednote.updatedAt, published.boards[1].updatedAt);
+  assert.equal((await refresh({...config, REFRESH_LIMIT: {limit: async () => ({success: false})}})).status, 429);
+});
